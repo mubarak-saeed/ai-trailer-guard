@@ -4,8 +4,9 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
-const CLI = new URL("../dist/index.js", import.meta.url).pathname;
+const CLI = fileURLToPath(new URL("../dist/index.js", import.meta.url));
 
 function run(args, options = {}) {
   return spawnSync("node", [CLI, ...args], { encoding: "utf8", ...options });
@@ -55,14 +56,15 @@ test("scan counts tagged commits without modifying history", () => {
 
 test("install chains existing hooks and uninstall restores", () => {
   const home = mkdtempSync(join(tmpdir(), "atg-home-"));
-  const env = { ...process.env, HOME: home };
+  const previousHooks = join(home, "previous-hooks");
+  const env = { ...process.env, HOME: home, USERPROFILE: home };
   const gitGlobal = (args) => spawnSync("git", ["config", "--global", ...args], { env, encoding: "utf8" });
-  gitGlobal(["core.hooksPath", "/tmp/previous-hooks"]);
+  gitGlobal(["core.hooksPath", previousHooks]);
   assert.equal(run(["install"], { env }).status, 0);
   assert.match(run(["status"], { env }).stdout, /installed/);
   const hooksPath = gitGlobal(["--get", "core.hooksPath"]).stdout.trim();
   assert.match(hooksPath, /ai-trailer-guard/);
   assert.ok(existsSync(join(hooksPath, "commit-msg")));
   assert.equal(run(["uninstall"], { env }).status, 0);
-  assert.equal(gitGlobal(["--get", "core.hooksPath"]).stdout.trim(), "/tmp/previous-hooks");
+  assert.equal(gitGlobal(["--get", "core.hooksPath"]).stdout.trim(), previousHooks);
 });

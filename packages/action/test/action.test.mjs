@@ -4,8 +4,9 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
-const ACTION = new URL("../dist/index.js", import.meta.url).pathname;
+const ACTION = fileURLToPath(new URL("../dist/index.js", import.meta.url));
 
 function runAction(event, env = {}) {
   const dir = mkdtempSync(join(tmpdir(), "atg-action-"));

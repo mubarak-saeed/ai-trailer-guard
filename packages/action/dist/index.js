@@ -1,6 +1,7 @@
 // src/index.ts
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 
 // ../core/dist/signatures.js
 var KNOWN_TOOLS = [
@@ -188,7 +189,15 @@ ${problems.join("\n")}`);
   console.log("ai-trailer-guard: attribution policy satisfied.");
   return 0;
 }
-if (import.meta.url === `file://${process.argv[1]}`) {
+function isMainModule() {
+  if (!process.argv[1]) return false;
+  try {
+    return realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1]);
+  } catch {
+    return false;
+  }
+}
+if (isMainModule()) {
   process.exit(run());
 }
 export {
