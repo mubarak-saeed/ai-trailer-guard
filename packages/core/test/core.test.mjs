@@ -57,3 +57,23 @@ test("parses policy file and rejects invalid input", () => {
   assert.throws(() => parsePolicy("mode: delete\n"));
   assert.throws(() => parsePolicy("unknown: 1\n"));
 });
+
+test("humans with AI-tool names or company emails are never flagged", () => {
+  const humans = [
+    "Co-authored-by: Claude Smith <claude.smith@example.com>",
+    "Co-authored-by: Jane Doe <jane@google.com>",
+    "Co-authored-by: John Cursor <john@example.com>",
+    "Co-authored-by: Devin Jones <devin@example.com>",
+    "Co-authored-by: Gemini Lee <gemini@example.com>",
+    "Co-authored-by: Jane Doe <jane@openai.com>",
+    "Generated with protoc",
+  ].join("\n");
+  assert.deepEqual(detect(humans), []);
+});
+
+test("custom patterns match trailer-form lines from unknown tools", () => {
+  const text = "feat: x\n\nCo-authored-by: InternalBot <bot@example.com>\n";
+  const findings = detect(text, { customPatterns: ["InternalBot"] });
+  assert.equal(findings.length, 1);
+  assert.equal(findings[0].tool, "custom");
+});

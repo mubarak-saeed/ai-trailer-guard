@@ -10,7 +10,11 @@ function runChained(messageFile: string): number {
   const state = readState();
   if (state?.previousHooksPath) candidates.push(join(state.previousHooksPath, "commit-msg"));
   try {
-    const gitDir = execFileSync("git", ["rev-parse", "--git-dir"], { encoding: "utf8" }).trim();
+    // --git-common-dir resolves the main repository's .git even from a
+    // linked worktree, where the conventional hooks live.
+    const gitDir = execFileSync("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"], {
+      encoding: "utf8",
+    }).trim();
     candidates.push(join(gitDir, "hooks", "commit-msg"));
   } catch {
     // not inside a repository; nothing to chain

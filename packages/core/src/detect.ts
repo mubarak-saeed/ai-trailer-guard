@@ -26,11 +26,15 @@ export function detect(text: string, options: DetectOptions = {}): Finding[] {
     const form = trailerForm(line);
     if (form) {
       const tool = matchTool(line, tools);
-      if (tool) findings.push({ line: index + 1, text: line, tool, form });
-      return;
+      if (tool) {
+        findings.push({ line: index + 1, text: line, tool, form });
+        return;
+      }
+      // A trailer from an unknown tool can still match a custom pattern,
+      // e.g. "Co-authored-by: InternalBot" with customPatterns: [InternalBot].
     }
     if (custom.some((re) => re.test(line))) {
-      findings.push({ line: index + 1, text: line, tool: "custom", form: "custom" });
+      findings.push({ line: index + 1, text: line, tool: "custom", form: form ?? "custom" });
     }
   });
   return findings;

@@ -1,26 +1,23 @@
 {
-  "name": "ai-trailer-guard",
-  "version": "1.0.0",
-  "description": "Control AI attribution trailers in commits and pull requests: strip, warn, or require disclosure.",
-  "type": "module",
+  "author": "Mubarak Saeed",
   "bin": {
-    "atg": "dist/index.js",
-    "ai-trailer-guard": "dist/index.js"
+    "ai-trailer-guard": "dist/index.js",
+    "atg": "dist/index.js"
   },
-  "files": [
-    "dist"
-  ],
-  "scripts": {
-    "build": "tsc -p tsconfig.json",
-    "typecheck": "tsc -p tsconfig.typecheck.json"
+  "bugs": {
+    "url": "https://github.com/mubarak-saeed/ai-trailer-guard/issues"
   },
-  "dependencies": {
+  "description": "Control AI attribution trailers in commits and pull requests: strip, warn, or require disclosure.",
+  "devDependencies": {
     "@ai-trailer-guard/core": "workspace:*"
   },
   "engines": {
     "node": ">=20"
   },
-  "license": "MIT",
+  "files": [
+    "dist"
+  ],
+  "homepage": "https://github.com/mubarak-saeed/ai-trailer-guard#readme",
   "keywords": [
     "git",
     "hooks",
@@ -29,6 +26,25 @@
     "co-authored-by",
     "copilot",
     "claude",
-    "cursor"
-  ]
+    "cursor",
+    "codex",
+    "commit-msg"
+  ],
+  "license": "MIT",
+  "name": "ai-trailer-guard",
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mubarak-saeed/ai-trailer-guard.git"
+  },
+  "scripts": {
+    "build": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && esbuild src/index.ts --bundle --platform=node --format=esm --outfile=dist/index.js",
+    "prepublishOnly": "pnpm build",
+    "typecheck": "tsc -p tsconfig.typecheck.json"
+  },
+  "type": "module",
+  "version": "1.0.0"
 }
