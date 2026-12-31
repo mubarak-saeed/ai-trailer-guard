@@ -7,6 +7,13 @@ updates:
     groups:
       dev-dependencies:
         dependency-type: development
+    ignore:
+      # @types/node majors track Node.js majors. Keep types aligned with the
+      # minimum supported runtime (engines: node >=20, CI tests Node 20/22)
+      # so typechecking cannot accept APIs missing on Node 20. Raise this
+      # together with the engines floor.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     schedule:

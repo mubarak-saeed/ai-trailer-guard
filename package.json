@@ -11,9 +11,9 @@
     "typecheck": "pnpm -r typecheck"
   },
   "devDependencies": {
-    "typescript": "^5.7.0",
-    "@types/node": "^22.0.0",
-    "esbuild": "^0.28.1"
+    "@types/node": "^20.19.43",
+    "esbuild": "^0.28.1",
+    "typescript": "^7.1.2"
   },
   "pnpm": {
     "onlyBuiltDependencies": [

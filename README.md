@@ -50,6 +50,17 @@ This installs a global git `commit-msg` hook that protects every repository and 
 
 Requires Node 20+ and git. The CLI has zero runtime dependencies, no server, no account and no telemetry.
 
+Verify the installation:
+
+```bash
+atg status   # installed, with the active mode
+atg doctor   # every check ok
+```
+
+Then make a test commit with a `Co-authored-by: Copilot` trailer: in the
+default `strip` mode the trailer is removed before the commit is saved,
+while human co-authors stay.
+
 ## Commands
 
 ```bash
