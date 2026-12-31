@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
+  <title id="title">ai-trailer-guard logo</title>
+  <desc id="desc">A shield over commit-message lines, crossed by a removal slash.</desc>
+  <path d="M 256.0 36.0 L 404.0 92.0 V 252.0 C 404.0 356.0 340.0 430.0 256.0 476.0 C 172.0 430.0 108.0 356.0 108.0 252.0 V 92.0 Z" fill="#0A1628" stroke="#22D3EE" stroke-width="10" stroke-linejoin="round"/>
+  
+  <rect x="178" y="188" width="156" height="29" rx="14.5" fill="#F8FAFC"/>
+  <rect x="178" y="244" width="156" height="29" rx="14.5" fill="#F8FAFC"/>
+  <rect x="178" y="300" width="110" height="29" rx="14.5" fill="#22D3EE"/>
+  <path d="M 152 398 L 376 130" stroke="#FB7185" stroke-width="33" stroke-linecap="butt"/>
+</svg>

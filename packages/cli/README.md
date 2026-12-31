@@ -1,9 +1,17 @@
-# ai-trailer-guard
+<p align="center">
+  <img src="https://raw.githubusercontent.com/mubarak-saeed/ai-trailer-guard/main/assets/logo.svg" alt="ai-trailer-guard logo" width="128" height="128">
+</p>
 
-[![CI](https://github.com/mubarak-saeed/ai-trailer-guard/actions/workflows/ci.yml/badge.svg)](https://github.com/mubarak-saeed/ai-trailer-guard/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+<h1 align="center">ai-trailer-guard</h1>
 
-Control AI attribution trailers in commits and pull requests: **strip**, **warn**, or **require** disclosure.
+<p align="center">
+  Control AI attribution trailers in commits and pull requests: <strong>strip</strong>, <strong>warn</strong>, or <strong>require</strong> disclosure.
+</p>
+
+<p align="center">
+  <a href="https://github.com/mubarak-saeed/ai-trailer-guard/actions/workflows/ci.yml"><img src="https://github.com/mubarak-saeed/ai-trailer-guard/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/mubarak-saeed/ai-trailer-guard/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="License: MIT"></a>
+</p>
 
 AI coding tools increasingly stamp your commits with lines like `Co-authored-by: Copilot` — sometimes even when you did not use them. ai-trailer-guard puts you in control of that metadata, locally and in CI, without a server or an account.
 
@@ -36,7 +44,7 @@ npx ai-trailer-guard install
 
 This installs a global git `commit-msg` hook that protects every repository and chains any hooks you already have. Remove it cleanly with `atg uninstall`, which restores your previous configuration.
 
-Requires Node 20+ and git. The published CLI has zero runtime dependencies, no server, no account and no telemetry.
+Requires Node 20+ and git. The CLI has zero runtime dependencies, no server, no account and no telemetry.
 
 ## Commands
 
