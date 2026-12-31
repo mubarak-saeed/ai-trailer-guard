@@ -5,14 +5,44 @@ import { fileURLToPath } from "node:url";
 
 // ../core/dist/signatures.js
 var KNOWN_TOOLS = [
-  { tool: "copilot", fragments: ["copilot", "copilot@github.com"] },
-  { tool: "claude", fragments: ["claude", "anthropic.com"] },
-  { tool: "cursor", fragments: ["cursor", "cursor.com", "cursoragent"] },
-  { tool: "codex", fragments: ["codex", "openai.com"] },
-  { tool: "windsurf", fragments: ["windsurf", "codeium"] },
-  { tool: "gemini", fragments: ["gemini", "google.com"] },
-  { tool: "aider", fragments: ["aider"] },
-  { tool: "devin", fragments: ["devin", "cognition"] }
+  {
+    tool: "copilot",
+    patterns: [/copilot@github\.com/i, /\bgithub copilot\b/i, /^[^:]*:\s*copilot\s*(<|$)/i, /\bgenerated (?:with|by) copilot\b/i]
+  },
+  {
+    tool: "claude",
+    patterns: [
+      /noreply@anthropic\.com/i,
+      /\bclaude code\b/i,
+      /\bclaude (?:opus|sonnet|haiku)\b/i,
+      /^[^:]*:\s*claude\s*(<|$)/i,
+      /\bgenerated (?:with|by) claude\b/i
+    ]
+  },
+  {
+    tool: "cursor",
+    patterns: [/cursoragent/i, /@cursor\.com/i, /^[^:]*:\s*cursor\s*(<|$)/i, /\bgenerated (?:with|by) cursor\b/i]
+  },
+  {
+    tool: "codex",
+    patterns: [/\bopenai codex\b/i, /codex@openai\.com/i, /^[^:]*:\s*codex\s*(<|$)/i, /\bgenerated (?:with|by) codex\b/i]
+  },
+  {
+    tool: "windsurf",
+    patterns: [/\bcodeium\b/i, /^[^:]*:\s*windsurf\s*(<|$)/i, /\bgenerated (?:with|by) windsurf\b/i]
+  },
+  {
+    tool: "gemini",
+    patterns: [/\bgemini code assist\b/i, /^[^:]*:\s*gemini\s*(<|$)/i, /\bgenerated (?:with|by) gemini\b/i]
+  },
+  {
+    tool: "aider",
+    patterns: [/^[^:]*:\s*aider\s*(<|$)/i, /\bgenerated (?:with|by) aider\b/i, /aider@aider\.chat/i]
+  },
+  {
+    tool: "devin",
+    patterns: [/\bdevin ai\b/i, /@cognition\.ai/i, /devin\[bot\]/i, /\bgenerated (?:with|by) devin\b/i]
+  }
 ];
 var CO_AUTHOR = /^\s*co-authored-by\s*:/i;
 var GENERATED = /^\s*(?:🤖\s*)?generated\s+(?:with|by)\b/i;
@@ -30,9 +60,8 @@ function trailerForm(line) {
   return null;
 }
 function matchTool(line, tools = KNOWN_TOOLS) {
-  const lower = line.toLowerCase();
   for (const sig of tools) {
-    if (sig.fragments.some((f) => lower.includes(f)))
+    if (sig.patterns.some((re) => re.test(line)))
       return sig.tool;
   }
   return null;
@@ -51,12 +80,13 @@ function detect(text, options = {}) {
     const form = trailerForm(line);
     if (form) {
       const tool = matchTool(line, tools);
-      if (tool)
+      if (tool) {
         findings.push({ line: index + 1, text: line, tool, form });
-      return;
+        return;
+      }
     }
     if (custom.some((re) => re.test(line))) {
-      findings.push({ line: index + 1, text: line, tool: "custom", form: "custom" });
+      findings.push({ line: index + 1, text: line, tool: "custom", form: form ?? "custom" });
     }
   });
   return findings;
@@ -155,7 +185,12 @@ function loadPolicy() {
   let policy = { ...DEFAULT_POLICY, mode: "warn" };
   if (existsSync(file)) policy = parsePolicy(readFileSync(file, "utf8"));
   const mode = process.env.INPUT_MODE;
-  if (mode === "strip" || mode === "warn" || mode === "require") policy.mode = mode;
+  if (mode) {
+    if (mode !== "strip" && mode !== "warn" && mode !== "require") {
+      throw new Error(`Invalid mode "${mode}"; expected strip, warn or require.`);
+    }
+    policy.mode = mode;
+  }
   if (policy.mode === "strip") policy.mode = "warn";
   return policy;
 }
@@ -198,7 +233,13 @@ function isMainModule() {
   }
 }
 if (isMainModule()) {
-  process.exit(run());
+  try {
+    process.exit(run());
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.error(`ai-trailer-guard: ${message.split("\n")[0]}`);
+    process.exit(1);
+  }
 }
 export {
   run

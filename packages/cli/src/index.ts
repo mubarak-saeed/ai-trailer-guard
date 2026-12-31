@@ -2,86 +2,264 @@
 import { readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { applyPolicy, type Mode } from "@ai-trailer-guard/core";
-import { install, status, uninstall } from "./install.js";
+import { completionScript, SHELLS, type Shell } from "./completion.js";
+import { runDoctor } from "./doctor.js";
+import { COMMANDS, ROOT_HELP, commandHelp, suggestCommand } from "./help.js";
 import { runCommitMsgHook } from "./hook.js";
+import { install, status, statusInfo, uninstall } from "./install.js";
+import { CliError, EXIT, green, printInfo, red, yellow, type GlobalOptions } from "./output.js";
 import { formatScan, scanHistory } from "./scan.js";
 import { loadPolicy, readMode, writeMode } from "./state.js";
 
-const HELP = `ai-trailer-guard (atg) — control AI attribution trailers
+export const VERSION = "1.0.0";
 
-Usage:
-  atg install              Install global git hooks (chains existing hooks)
-  atg uninstall            Remove hooks and restore previous configuration
-  atg status               Show installation status
-  atg config get mode      Print the global mode
-  atg config set mode <strip|warn|require>
-  atg check [file]         Check a message file (or stdin) against policy
-  atg clean <file>         Remove AI trailers from a text file in place
-  atg scan [--json]        Report AI trailers in repository history
-`;
+interface Parsed {
+  positionals: string[];
+  flags: Set<string>;
+  options: GlobalOptions;
+}
 
-function readInput(file?: string): string {
-  return readFileSync(file ?? 0, "utf8");
+const FLAG_ALIASES: Record<string, string> = {
+  "-h": "--help",
+  "-V": "--version",
+  "-v": "--version",
+  "-q": "--quiet",
+  "-n": "--dry-run",
+};
+
+function parseArgs(command: string, args: string[], allowed: string[]): Parsed {
+  const positionals: string[] = [];
+  const flags = new Set<string>();
+  let endOfFlags = false;
+  for (const arg of args) {
+    if (!endOfFlags && arg === "--") {
+      endOfFlags = true;
+      continue;
+    }
+    if (!endOfFlags && arg.startsWith("-") && arg !== "-") {
+      const flag = FLAG_ALIASES[arg] ?? arg;
+      if (!allowed.includes(flag)) {
+        throw new CliError(
+          `Unknown option "${arg}" for 'atg ${command}'.`,
+          EXIT.usage,
+          `Run 'atg help ${command}' to see the supported options.`,
+        );
+      }
+      flags.add(flag);
+      continue;
+    }
+    positionals.push(arg);
+  }
+  return {
+    positionals,
+    flags,
+    options: { quiet: flags.has("--quiet"), noColor: flags.has("--no-color") },
+  };
+}
+
+const GLOBAL = ["--quiet", "--no-color"];
+
+function readInput(file: string | undefined): string {
+  if (!file || file === "-") return readFileSync(0, "utf8");
+  try {
+    return readFileSync(file, "utf8");
+  } catch {
+    throw new CliError(`Cannot read file "${file}".`, EXIT.system, "Check the path and try again.");
+  }
+}
+
+function usageError(command: string, message: string): CliError {
+  return new CliError(message, EXIT.usage, `Run 'atg help ${command}' for examples.`);
 }
 
 export function main(argv: string[]): number {
   const [command, ...rest] = argv;
+
+  if (!command || command === "--help" || command === "-h") {
+    console.log(ROOT_HELP);
+    return EXIT.success;
+  }
+  if (command === "--version" || command === "-V" || command === "-v" || command === "version") {
+    console.log(VERSION);
+    return EXIT.success;
+  }
+  if (command === "help") {
+    if (!rest[0]) {
+      console.log(ROOT_HELP);
+      return EXIT.success;
+    }
+    const help = commandHelp(rest[0]);
+    if (!help) {
+      const suggestion = suggestCommand(rest[0]);
+      throw new CliError(
+        `Unknown command "${rest[0]}".${suggestion ? ` Did you mean "${suggestion}"?` : ""}`,
+        EXIT.usage,
+        "Run 'atg --help' to list commands.",
+      );
+    }
+    console.log(help);
+    return EXIT.success;
+  }
+  if (command === "hook") {
+    if (rest[0] === "commit-msg" && rest[1]) return runCommitMsgHook(rest[1]);
+    return EXIT.usage;
+  }
+  if (!(COMMANDS as readonly string[]).includes(command)) {
+    const suggestion = suggestCommand(command);
+    throw new CliError(
+      `Unknown command "${command}".${suggestion ? ` Did you mean "${suggestion}"?` : ""}`,
+      EXIT.usage,
+      "Run 'atg --help' to list commands.",
+    );
+  }
+  if (rest.includes("--help") || rest.includes("-h")) {
+    console.log(commandHelp(command));
+    return EXIT.success;
+  }
+
   switch (command) {
-    case "install":
-      console.log(install());
-      return 0;
-    case "uninstall":
-      console.log(uninstall());
-      return 0;
-    case "status":
-      console.log(status());
-      return 0;
+    case "install": {
+      const parsed = parseArgs(command, rest, [...GLOBAL, "--dry-run"]);
+      if (parsed.positionals.length) throw usageError(command, "'atg install' takes no arguments.");
+      printInfo(parsed.options, install(parsed.flags.has("--dry-run")));
+      return EXIT.success;
+    }
+    case "uninstall": {
+      const parsed = parseArgs(command, rest, [...GLOBAL, "--dry-run"]);
+      if (parsed.positionals.length) throw usageError(command, "'atg uninstall' takes no arguments.");
+      printInfo(parsed.options, uninstall(parsed.flags.has("--dry-run")));
+      return EXIT.success;
+    }
+    case "status": {
+      const parsed = parseArgs(command, rest, [...GLOBAL, "--json"]);
+      if (parsed.positionals.length) throw usageError(command, "'atg status' takes no arguments.");
+      if (parsed.flags.has("--json")) {
+        console.log(JSON.stringify({ version: VERSION, ...statusInfo() }, null, 2));
+      } else if (!parsed.options.quiet) {
+        const info = statusInfo();
+        const label = info.installed ? green(parsed.options, "installed") : yellow(parsed.options, "not installed");
+        console.log(status().replace(info.installed ? "is installed" : "is not installed", `is ${label}`));
+      }
+      return EXIT.success;
+    }
     case "config": {
-      if (rest[0] === "get" && rest[1] === "mode") {
+      const parsed = parseArgs(command, rest, GLOBAL);
+      const [action, key, value] = parsed.positionals;
+      if (action === "get" && key === "mode" && !value) {
         console.log(readMode());
-        return 0;
+        return EXIT.success;
       }
-      if (rest[0] === "set" && rest[1] === "mode") {
-        const mode = rest[2] as Mode;
-        if (!["strip", "warn", "require"].includes(mode)) {
-          console.error("Mode must be strip, warn or require.");
-          return 2;
+      if (action === "set" && key === "mode") {
+        if (value !== "strip" && value !== "warn" && value !== "require") {
+          throw usageError(command, "Mode must be strip, warn or require.");
         }
-        writeMode(mode);
-        console.log(`Mode set to ${mode}.`);
-        return 0;
+        writeMode(value as Mode);
+        printInfo(parsed.options, `Mode set to ${value}.`);
+        return EXIT.success;
       }
-      console.error(HELP);
-      return 2;
+      throw usageError(command, "Usage: atg config get mode | atg config set mode <strip|warn|require>");
     }
     case "check": {
+      const parsed = parseArgs(command, rest, [...GLOBAL, "--json"]);
+      if (parsed.positionals.length > 1) throw usageError(command, "'atg check' takes at most one file.");
       const policy = loadPolicy(process.cwd());
-      const result = applyPolicy(readInput(rest[0]), { ...policy, mode: policy.mode === "strip" ? "warn" : policy.mode });
-      console.log(result.message);
-      return result.ok ? 0 : 1;
+      const effectiveMode = policy.mode === "strip" ? "warn" : policy.mode;
+      const result = applyPolicy(readInput(parsed.positionals[0]), { ...policy, mode: effectiveMode });
+      if (parsed.flags.has("--json")) {
+        console.log(
+          JSON.stringify(
+            { ok: result.ok, mode: effectiveMode, findings: result.findings, message: result.message },
+            null,
+            2,
+          ),
+        );
+      } else if (!parsed.options.quiet) {
+        console.log(result.ok ? green(parsed.options, result.message) : red(parsed.options, result.message));
+      }
+      return result.ok ? EXIT.success : EXIT.policy;
     }
     case "clean": {
-      if (!rest[0]) {
-        console.error("Usage: atg clean <file>");
-        return 2;
+      const parsed = parseArgs(command, rest, [...GLOBAL, "--dry-run"]);
+      const [file] = parsed.positionals;
+      if (!file || parsed.positionals.length > 1) {
+        throw usageError(command, "Usage: atg clean <file|-> [--dry-run]");
       }
       const policy = loadPolicy(process.cwd());
-      const result = applyPolicy(readFileSync(rest[0], "utf8"), { ...policy, mode: "strip" });
-      writeFileSync(rest[0], result.text);
-      console.log(result.message);
-      return 0;
+      const result = applyPolicy(readInput(file), { ...policy, mode: "strip" });
+      const dryRun = parsed.flags.has("--dry-run");
+      if (file === "-") {
+        if (dryRun) {
+          printInfo(
+            parsed.options,
+            result.findings.length
+              ? `Dry run: would remove ${result.findings.length} AI trailer(s); stdin was not written anywhere.`
+              : "Dry run: no AI trailers found.",
+          );
+        } else {
+          process.stdout.write(result.text);
+          if (!parsed.options.quiet) console.error(result.message);
+        }
+        return EXIT.success;
+      }
+      if (dryRun) {
+        const lines = result.findings.map((finding) => `  line ${finding.line}: ${finding.text}`);
+        printInfo(
+          parsed.options,
+          result.findings.length
+            ? `Dry run: would remove ${result.findings.length} AI trailer(s) from ${file}:\n${lines.join("\n")}`
+            : `Dry run: no AI trailers found in ${file}.`,
+        );
+        return EXIT.success;
+      }
+      try {
+        writeFileSync(file, result.text);
+      } catch {
+        throw new CliError(`Cannot write file "${file}".`, EXIT.system, "Check the path and permissions, then try again.");
+      }
+      printInfo(parsed.options, result.message);
+      return EXIT.success;
     }
     case "scan": {
+      const parsed = parseArgs(command, rest, [...GLOBAL, "--json"]);
+      if (parsed.positionals.length) throw usageError(command, "'atg scan' takes no arguments.");
       const report = scanHistory(process.cwd());
-      console.log(rest.includes("--json") ? JSON.stringify(report, null, 2) : formatScan(report));
-      return 0;
+      if (parsed.flags.has("--json")) console.log(JSON.stringify(report, null, 2));
+      else if (!parsed.options.quiet) console.log(formatScan(report));
+      return EXIT.success;
     }
-    case "hook":
-      if (rest[0] === "commit-msg" && rest[1]) return runCommitMsgHook(rest[1]);
-      return 2;
+    case "doctor": {
+      const parsed = parseArgs(command, rest, [...GLOBAL, "--json"]);
+      if (parsed.positionals.length) throw usageError(command, "'atg doctor' takes no arguments.");
+      const report = runDoctor(process.cwd());
+      if (parsed.flags.has("--json")) {
+        console.log(JSON.stringify(report, null, 2));
+      } else if (!parsed.options.quiet) {
+        for (const check of report.checks) {
+          const label =
+            check.level === "ok"
+              ? green(parsed.options, "ok  ")
+              : check.level === "warn"
+                ? yellow(parsed.options, "warn")
+                : red(parsed.options, "fail");
+          console.log(`[${label}] ${check.name}: ${check.detail}`);
+          if (check.nextStep) console.log(`       Next: ${check.nextStep}`);
+        }
+        console.log(report.ok ? "Doctor: no failing checks." : "Doctor: fix the failing checks above.");
+      }
+      return report.ok ? EXIT.success : EXIT.policy;
+    }
+    case "completion": {
+      const parsed = parseArgs(command, rest, GLOBAL);
+      const [shell] = parsed.positionals;
+      if (!shell || !(SHELLS as readonly string[]).includes(shell) || parsed.positionals.length > 1) {
+        throw usageError(command, "Usage: atg completion <bash|zsh|fish|powershell>");
+      }
+      process.stdout.write(completionScript(shell as Shell));
+      return EXIT.success;
+    }
     default:
-      console.log(HELP);
-      return command ? 2 : 0;
+      console.log(ROOT_HELP);
+      return EXIT.success;
   }
 }
 
@@ -95,5 +273,17 @@ function isMainModule(): boolean {
 }
 
 if (isMainModule()) {
-  process.exit(main(process.argv.slice(2)));
+  try {
+    process.exitCode = main(process.argv.slice(2));
+  } catch (error) {
+    // End users get one clear line plus the next step, never a stack trace.
+    if (error instanceof CliError) {
+      console.error(`ai-trailer-guard: ${error.message}${error.nextStep ? ` ${error.nextStep}` : ""}`);
+      process.exitCode = error.exitCode;
+    } else {
+      const message = error instanceof Error ? error.message : String(error);
+      console.error(`ai-trailer-guard: ${message.split("\n")[0]}`);
+      process.exitCode = EXIT.system;
+    }
+  }
 }

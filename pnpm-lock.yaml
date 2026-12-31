@@ -25,7 +25,7 @@ importers:
         version: link:../core
 
   packages/cli:
-    dependencies:
+    devDependencies:
       '@ai-trailer-guard/core':
         specifier: workspace:*
         version: link:../core

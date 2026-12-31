@@ -1,18 +1,52 @@
 export interface ToolSignature {
   tool: string;
-  /** Lowercase fragments that identify the tool in a trailer line. */
-  fragments: string[];
+  /**
+   * Precise patterns that identify the tool in a trailer line.
+   * Deliberately narrow: a human named Claude, Devin or Gemini, or a
+   * human employee email at google.com / openai.com, must never match.
+   */
+  patterns: RegExp[];
 }
 
 export const KNOWN_TOOLS: ToolSignature[] = [
-  { tool: "copilot", fragments: ["copilot", "copilot@github.com"] },
-  { tool: "claude", fragments: ["claude", "anthropic.com"] },
-  { tool: "cursor", fragments: ["cursor", "cursor.com", "cursoragent"] },
-  { tool: "codex", fragments: ["codex", "openai.com"] },
-  { tool: "windsurf", fragments: ["windsurf", "codeium"] },
-  { tool: "gemini", fragments: ["gemini", "google.com"] },
-  { tool: "aider", fragments: ["aider"] },
-  { tool: "devin", fragments: ["devin", "cognition"] },
+  {
+    tool: "copilot",
+    patterns: [/copilot@github\.com/i, /\bgithub copilot\b/i, /^[^:]*:\s*copilot\s*(<|$)/i, /\bgenerated (?:with|by) copilot\b/i],
+  },
+  {
+    tool: "claude",
+    patterns: [
+      /noreply@anthropic\.com/i,
+      /\bclaude code\b/i,
+      /\bclaude (?:opus|sonnet|haiku)\b/i,
+      /^[^:]*:\s*claude\s*(<|$)/i,
+      /\bgenerated (?:with|by) claude\b/i,
+    ],
+  },
+  {
+    tool: "cursor",
+    patterns: [/cursoragent/i, /@cursor\.com/i, /^[^:]*:\s*cursor\s*(<|$)/i, /\bgenerated (?:with|by) cursor\b/i],
+  },
+  {
+    tool: "codex",
+    patterns: [/\bopenai codex\b/i, /codex@openai\.com/i, /^[^:]*:\s*codex\s*(<|$)/i, /\bgenerated (?:with|by) codex\b/i],
+  },
+  {
+    tool: "windsurf",
+    patterns: [/\bcodeium\b/i, /^[^:]*:\s*windsurf\s*(<|$)/i, /\bgenerated (?:with|by) windsurf\b/i],
+  },
+  {
+    tool: "gemini",
+    patterns: [/\bgemini code assist\b/i, /^[^:]*:\s*gemini\s*(<|$)/i, /\bgenerated (?:with|by) gemini\b/i],
+  },
+  {
+    tool: "aider",
+    patterns: [/^[^:]*:\s*aider\s*(<|$)/i, /\bgenerated (?:with|by) aider\b/i, /aider@aider\.chat/i],
+  },
+  {
+    tool: "devin",
+    patterns: [/\bdevin ai\b/i, /@cognition\.ai/i, /devin\[bot\]/i, /\bgenerated (?:with|by) devin\b/i],
+  },
 ];
 
 export type TrailerForm = "co-authored-by" | "generated" | "made-with" | "custom";
@@ -31,9 +65,8 @@ export function trailerForm(line: string): TrailerForm | null {
 }
 
 export function matchTool(line: string, tools: ToolSignature[] = KNOWN_TOOLS): string | null {
-  const lower = line.toLowerCase();
   for (const sig of tools) {
-    if (sig.fragments.some((f) => lower.includes(f))) return sig.tool;
+    if (sig.patterns.some((re) => re.test(line))) return sig.tool;
   }
   return null;
 }

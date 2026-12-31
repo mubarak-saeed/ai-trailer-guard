@@ -17,7 +17,12 @@ function loadPolicy(): Policy {
   let policy: Policy = { ...DEFAULT_POLICY, mode: "warn" };
   if (existsSync(file)) policy = parsePolicy(readFileSync(file, "utf8"));
   const mode = process.env.INPUT_MODE;
-  if (mode === "strip" || mode === "warn" || mode === "require") policy.mode = mode;
+  if (mode) {
+    if (mode !== "strip" && mode !== "warn" && mode !== "require") {
+      throw new Error(`Invalid mode "${mode}"; expected strip, warn or require.`);
+    }
+    policy.mode = mode;
+  }
   // An Action cannot rewrite commits; strip is verified as warn.
   if (policy.mode === "strip") policy.mode = "warn";
   return policy;
@@ -69,5 +74,11 @@ function isMainModule(): boolean {
 }
 
 if (isMainModule()) {
-  process.exit(run());
+  try {
+    process.exit(run());
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.error(`ai-trailer-guard: ${message.split("\n")[0]}`);
+    process.exit(1);
+  }
 }

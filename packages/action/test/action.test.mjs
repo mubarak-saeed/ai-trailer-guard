@@ -39,3 +39,13 @@ test("require mode fails without disclosure", () => {
   );
   assert.equal(result.status, 1);
 });
+
+test("invalid mode input fails cleanly", () => {
+  const result = runAction(
+    { pull_request: { title: "feat: x", body: "plain" } },
+    { INPUT_MODE: "bogus" },
+  );
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /Invalid mode/);
+  assert.doesNotMatch(result.stderr, /at .*\.js:\d+/);
+});
