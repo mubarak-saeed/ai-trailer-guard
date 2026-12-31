@@ -1,0 +1,14 @@
+name: AI Trailer Guard
+description: Verify AI attribution trailers in pull request commits and text against your policy.
+inputs:
+  mode:
+    description: "Policy mode: warn or require (strip is verified as warn in CI)"
+    required: false
+    default: ""
+  policy-file:
+    description: Path to the policy file
+    required: false
+    default: ".ai-trailer-guard.yml"
+runs:
+  using: node20
+  main: packages/action/dist/index.js

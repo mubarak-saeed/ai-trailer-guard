@@ -1,0 +1,12 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "rootDir": "..",
+    "paths": {
+      "@ai-trailer-guard/core": [
+        "../core/src/index.ts"
+      ]
+    }
+  }
+}
