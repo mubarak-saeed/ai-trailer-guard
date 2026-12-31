@@ -1,0 +1,14 @@
+{
+  "name": "@ai-trailer-guard/action",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild src/index.ts --bundle --platform=node --format=esm --outfile=dist/index.js",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@ai-trailer-guard/core": "workspace:*"
+  },
+  "license": "MIT"
+}

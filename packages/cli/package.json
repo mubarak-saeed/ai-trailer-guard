@@ -1,0 +1,34 @@
+{
+  "name": "ai-trailer-guard",
+  "version": "1.0.0",
+  "description": "Control AI attribution trailers in commits and pull requests: strip, warn, or require disclosure.",
+  "type": "module",
+  "bin": {
+    "atg": "dist/index.js",
+    "ai-trailer-guard": "dist/index.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@ai-trailer-guard/core": "workspace:*"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "license": "MIT",
+  "keywords": [
+    "git",
+    "hooks",
+    "ai",
+    "attribution",
+    "co-authored-by",
+    "copilot",
+    "claude",
+    "cursor"
+  ]
+}
